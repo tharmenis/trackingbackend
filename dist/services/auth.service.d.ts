@@ -1,9 +1,9 @@
 export declare class AuthService {
-    private tokenData;
-    private readonly openRemoteUrl;
-    private readonly realm;
-    private readonly clientId;
-    private readonly clientSecret;
+    private tokenCache;
+    private readonly defaultOpenRemoteUrl;
+    private readonly defaultRealm;
+    private readonly defaultClientId;
+    private readonly defaultClientSecret;
     constructor(config?: {
         openRemoteUrl: string;
         realm: string;
@@ -11,6 +11,12 @@ export declare class AuthService {
         clientSecret: string;
     });
     getToken(): Promise<string>;
+    getTokenFor(opts: {
+        openRemoteUrl: string;
+        realm: string;
+        clientId: string;
+        clientSecret: string;
+    }): Promise<string>;
     private isExpired;
     private refreshToken;
     private buildErrorMessage;

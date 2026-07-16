@@ -2,7 +2,8 @@ import axios from "axios";
 export class AlarmService {
     constructor(authService, config) {
         this.authService = authService;
-        this.openRemoteUrl = config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
+        this.openRemoteUrl =
+            config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
         this.realm = config?.realm || process.env.OPENREMOTE_REALM || "";
     }
     async fetchAlarms(filters) {
@@ -27,10 +28,16 @@ export class AlarmService {
         const token = await this.authService.getToken();
         const url = `${this.openRemoteUrl}/api/${this.realm}/alarm/${encodeURIComponent(id)}`;
         const status = action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED";
-        const response = await axios.put(url, { status }, {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
+        const currentAlarm = await axios.get(url, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        console.log(currentAlarm.data);
+        const updatedAlarm = {
+            ...currentAlarm.data,
+            status: action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED",
+        };
+        const response = await axios.put(url, updatedAlarm, {
+            headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
     }
@@ -52,7 +59,9 @@ export class AlarmService {
         if (typeof direct === "string" && direct.length > 0) {
             return direct;
         }
-        if (alarm.assignee && typeof alarm.assignee.id === "string" && alarm.assignee.id.length > 0) {
+        if (alarm.assignee &&
+            typeof alarm.assignee.id === "string" &&
+            alarm.assignee.id.length > 0) {
             return alarm.assignee.id;
         }
         return null;

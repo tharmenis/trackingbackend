@@ -10,11 +10,14 @@ import { PushTokenStore } from "./services/push-token.store.js";
 import { AlarmService } from "./services/alarm.service.js";
 import { PushService } from "./services/push.service.js";
 import { AlarmPollerService } from "./services/alarm-poller.service.js";
+import { RealmRegistry } from "./services/realm-registry.js";
+import { createAuthRouter } from "./routes/auth.js";
 
 dotenv.config();
 
+
 function validateEnv(): void {
-  const required = ["OPENREMOTE_URL", "OPENREMOTE_REALM", "CLIENT_ID", "CLIENT_SECRET"];
+  const required = ["MASTER_ENCRYPTION_KEY"];
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     console.error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -32,6 +35,28 @@ app.use(express.json());
 
 const authService = new AuthService();
 const assetService = new AssetService(authService);
+// Instantiate realm registry and seed from legacy env vars if available
+const realmRegistry = new RealmRegistry();
+if (process.env.OPENREMOTE_REALM && process.env.CLIENT_ID && process.env.CLIENT_SECRET) {
+  try {
+    const enc = RealmRegistry.encryptSecret(process.env.CLIENT_SECRET, process.env.MASTER_ENCRYPTION_KEY!);
+    realmRegistry.add({
+      id: "legacy-1",
+      realmName: process.env.OPENREMOTE_REALM,
+      orgSlug: process.env.OPENREMOTE_REALM,
+      displayName: process.env.OPENREMOTE_REALM,
+      publicClientId: process.env.PUBLIC_CLIENT_ID,
+      serviceAccountClientId: process.env.CLIENT_ID,
+      serviceAccountSecretEnc: enc,
+      enabled: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    console.log("Seeded realm registry from legacy env vars (OPENREMOTE_REALM)");
+  } catch (err) {
+    console.error("Failed seeding realm registry:", err);
+  }
+}
 const pushTokenStore = new PushTokenStore();
 const alarmService = new AlarmService(authService);
 const pushService = new PushService();
@@ -51,6 +76,7 @@ app.use((req, _res, next) => {
 app.use("/api", createVehiclesRouter(assetService));
 app.use(createUsersRouter(pushTokenStore));
 app.use(createAlarmsRouter(alarmService));
+app.use("/auth", createAuthRouter(realmRegistry));
 
 app.get("/health", (_req, res) => {
   
