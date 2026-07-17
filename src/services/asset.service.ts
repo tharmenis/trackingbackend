@@ -1,6 +1,7 @@
 import axios from "axios";
 import { VehicleAsset, VehicleStatus, GeoPosition } from "../types.js";
 import { AuthService } from "./auth.service.js";
+import { RealmRegistry, type RealmRecord } from "./realm-registry.js";
 
 /** Threshold in ms — if last update is older than this, vehicle is offline */
 const OFFLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
@@ -79,32 +80,46 @@ function determineStatus(lastUpdated: number, now: number): VehicleStatus {
 export class AssetService {
   private readonly authService: AuthService;
   private readonly openRemoteUrl: string;
-  private readonly realm: string;
 
-  constructor(authService: AuthService, config?: { openRemoteUrl: string; realm: string }) {
+  constructor(authService: AuthService, config?: { openRemoteUrl: string }) {
     this.authService = authService;
     this.openRemoteUrl = config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
-    this.realm = config?.realm || process.env.OPENREMOTE_REALM || "";
   }
 
-  async fetchVehicles(): Promise<VehicleAsset[]> {
-    const token = await this.authService.getToken();
-    const url = `${this.openRemoteUrl}/api/${this.realm}/asset/query`;
+  async fetchVehiclesForRealm(realm: RealmRecord): Promise<VehicleAsset[]> {
+    const assets = await this.fetchAssetsForRealm(realm, ["ThingAsset", "CarAsset", "VehicleAsset"]);
+    const now = Date.now();
+    return assets.map((asset) => parseAsset(asset, now));
+  }
 
+  private async fetchAssetsForRealm(realm: RealmRecord, types: string[]): Promise<OpenRemoteAsset[]> {
+    const masterKey = process.env.MASTER_ENCRYPTION_KEY;
+    if (!masterKey) {
+      throw new Error("MASTER_ENCRYPTION_KEY is required to decrypt service account credentials");
+    }
+
+    const clientSecret = RealmRegistry.decryptSecret(realm.serviceAccountSecretEnc, masterKey);
+    const token = await this.authService.getTokenFor({
+      openRemoteUrl: this.openRemoteUrl,
+      realm: realm.realmName,
+      clientId: realm.serviceAccountClientId,
+      clientSecret,
+    });
+
+    const url = `${this.openRemoteUrl}/api/${realm.realmName}/asset/query`;
     const response = await axios.post<OpenRemoteAsset[]>(
       url,
       {
-        types: ["ThingAsset", "CarAsset", "VehicleAsset"],
+        types,
       },
       {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-      }
+      },
     );
 
-    const now = Date.now();
-    return response.data.map((asset) => parseAsset(asset, now));
+    return response.data;
   }
 }

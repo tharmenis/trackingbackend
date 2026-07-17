@@ -1,6 +1,7 @@
 import axios from "axios";
 import { AuthService } from "./auth.service.js";
 import { Alarm, AlarmSeverity, AlarmStatus } from "../types.js";
+import { RealmRegistry, type RealmRecord } from "./realm-registry.js";
 
 interface OpenRemoteAlarm {
   id: string;
@@ -48,12 +49,43 @@ export class AlarmService {
     return response.data.map((alarm) => this.parseAlarm(alarm));
   }
 
+  async fetchAlarmsForRealm(
+    realm: RealmRecord,
+    filters?: {
+      status?: AlarmStatus | string;
+      severity?: AlarmSeverity | string;
+    },
+  ): Promise<Alarm[]> {
+    const token = await this.getRealmToken(realm);
+    const url = `${this.openRemoteUrl}/api/${realm.realmName}/alarm`;
+
+    const response = await axios.get<OpenRemoteAlarm[]>(url, {
+      headers: { Authorization: `Bearer ${token}` },
+      params: {
+        ...(filters?.status ? { status: filters.status } : {}),
+        ...(filters?.severity ? { severity: filters.severity } : {}),
+      },
+    });
+
+    return response.data.map((alarm) => this.parseAlarm(alarm));
+  }
+
   async acknowledgeAlarm(id: string): Promise<unknown> {
     return this.forwardAlarmAction(id, "acknowledge");
   }
 
+  async acknowledgeAlarmForRealm(id: string, realm: RealmRecord, userIdentity: string): Promise<unknown> {
+    console.info("Acknowledge alarm request", { alarmId: id, realm: realm.realmName, userIdentity });
+    return this.forwardAlarmActionForRealm(id, "acknowledge", realm, userIdentity);
+  }
+
   async resolveAlarm(id: string): Promise<unknown> {
     return this.forwardAlarmAction(id, "resolve");
+  }
+
+  async resolveAlarmForRealm(id: string, realm: RealmRecord, userIdentity: string): Promise<unknown> {
+    console.info("Resolve alarm request", { alarmId: id, realm: realm.realmName, userIdentity });
+    return this.forwardAlarmActionForRealm(id, "resolve", realm, userIdentity);
   }
 
   private async forwardAlarmAction(
@@ -78,6 +110,48 @@ export class AlarmService {
       headers: { Authorization: `Bearer ${token}` },
     });
     return response.data;
+  }
+
+  private async forwardAlarmActionForRealm(
+    id: string,
+    action: "acknowledge" | "resolve",
+    realm: RealmRecord,
+    userIdentity: string,
+  ): Promise<unknown> {
+    const token = await this.getRealmToken(realm);
+    const url = `${this.openRemoteUrl}/api/${realm.realmName}/alarm/${encodeURIComponent(id)}`;
+    const status = action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED";
+
+    const currentAlarm = await axios.get(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    console.info("Alarm attribution", { alarmId: id, realm: realm.realmName, userIdentity, action });
+
+    const updatedAlarm = {
+      ...currentAlarm.data,
+      status,
+    };
+
+    const response = await axios.put(url, updatedAlarm, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  }
+
+  private async getRealmToken(realm: RealmRecord): Promise<string> {
+    const masterKey = process.env.MASTER_ENCRYPTION_KEY;
+    if (!masterKey) {
+      throw new Error("MASTER_ENCRYPTION_KEY is required to decrypt service account credentials");
+    }
+
+    const clientSecret = RealmRegistry.decryptSecret(realm.serviceAccountSecretEnc, masterKey);
+    return this.authService.getTokenFor({
+      openRemoteUrl: this.openRemoteUrl,
+      realm: realm.realmName,
+      clientId: realm.serviceAccountClientId,
+      clientSecret,
+    });
   }
 
   private parseAlarm(alarm: OpenRemoteAlarm): Alarm {

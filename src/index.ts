@@ -84,9 +84,9 @@ async function bootstrap(): Promise<void> {
     next();
   });
 
-  app.use("/api", createVehiclesRouter(assetService));
-  app.use(createUsersRouter(pushTokenStore));
-  app.use(createAlarmsRouter(alarmService));
+  app.use("/api", createVehiclesRouter(assetService, realmRegistry));
+  app.use(createUsersRouter(pushTokenStore, realmRegistry));
+  app.use(createAlarmsRouter(alarmService, realmRegistry));
   app.use("/admin", createAdminRouter(realmRegistry));
   app.use("/auth", createAuthRouter(realmRegistry));
 

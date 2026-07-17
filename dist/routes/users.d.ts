@@ -1,3 +1,4 @@
 import { Router } from "express";
 import { PushTokenStore } from "../services/push-token.store.js";
-export declare function createUsersRouter(pushTokenStore: PushTokenStore): Router;
+import { RealmRegistry } from "../services/realm-registry.js";
+export declare function createUsersRouter(pushTokenStore: PushTokenStore, registry: RealmRegistry): Router;

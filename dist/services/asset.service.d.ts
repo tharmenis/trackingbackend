@@ -1,5 +1,6 @@
 import { VehicleAsset } from "../types.js";
 import { AuthService } from "./auth.service.js";
+import { type RealmRecord } from "./realm-registry.js";
 export interface OpenRemoteAsset {
     id: string;
     name: string;
@@ -22,10 +23,9 @@ export declare function parseAsset(asset: OpenRemoteAsset, now?: number): Vehicl
 export declare class AssetService {
     private readonly authService;
     private readonly openRemoteUrl;
-    private readonly realm;
     constructor(authService: AuthService, config?: {
         openRemoteUrl: string;
-        realm: string;
     });
-    fetchVehicles(): Promise<VehicleAsset[]>;
+    fetchVehiclesForRealm(realm: RealmRecord): Promise<VehicleAsset[]>;
+    private fetchAssetsForRealm;
 }

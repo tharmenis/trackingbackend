@@ -6,6 +6,7 @@ import { AssetService } from "./services/asset.service.js";
 import { createVehiclesRouter } from "./routes/vehicles.js";
 import { createUsersRouter } from "./routes/users.js";
 import { createAlarmsRouter } from "./routes/alarms.js";
+import { createAdminRouter } from "./routes/admin.js";
 import { PushTokenStore } from "./services/push-token.store.js";
 import { AlarmService } from "./services/alarm.service.js";
 import { PushService } from "./services/push.service.js";
@@ -15,7 +16,7 @@ import { createAuthRouter } from "./routes/auth.js";
 import { prisma } from "./db/prisma.js";
 dotenv.config();
 function validateEnv() {
-    const required = ["MASTER_ENCRYPTION_KEY"];
+    const required = ["MASTER_ENCRYPTION_KEY", "ADMIN_REGISTRY_TOKEN"];
     const missing = required.filter((key) => !process.env[key]);
     if (missing.length > 0) {
         console.error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -68,9 +69,10 @@ async function bootstrap() {
         console.log("Incoming request", req.method, req.originalUrl);
         next();
     });
-    app.use("/api", createVehiclesRouter(assetService));
-    app.use(createUsersRouter(pushTokenStore));
-    app.use(createAlarmsRouter(alarmService));
+    app.use("/api", createVehiclesRouter(assetService, realmRegistry));
+    app.use(createUsersRouter(pushTokenStore, realmRegistry));
+    app.use(createAlarmsRouter(alarmService, realmRegistry));
+    app.use("/admin", createAdminRouter(realmRegistry));
     app.use("/auth", createAuthRouter(realmRegistry));
     app.get("/health", (_req, res) => {
         res.json({ status: "ok" });
