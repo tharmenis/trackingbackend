@@ -6,18 +6,20 @@ import { AssetService } from "./services/asset.service.js";
 import { createVehiclesRouter } from "./routes/vehicles.js";
 import { createUsersRouter } from "./routes/users.js";
 import { createAlarmsRouter } from "./routes/alarms.js";
+import { createAdminRouter } from "./routes/admin.js";
 import { PushTokenStore } from "./services/push-token.store.js";
 import { AlarmService } from "./services/alarm.service.js";
 import { PushService } from "./services/push.service.js";
 import { AlarmPollerService } from "./services/alarm-poller.service.js";
 import { RealmRegistry } from "./services/realm-registry.js";
 import { createAuthRouter } from "./routes/auth.js";
+import { prisma } from "./db/prisma.js";
 
 dotenv.config();
 
 
 function validateEnv(): void {
-  const required = ["MASTER_ENCRYPTION_KEY"];
+  const required = ["MASTER_ENCRYPTION_KEY", "ADMIN_REGISTRY_TOKEN"];
   const missing = required.filter((key) => !process.env[key]);
   if (missing.length > 0) {
     console.error(`Missing required environment variables: ${missing.join(", ")}`);
@@ -33,70 +35,87 @@ const port = Number(process.env.PORT) || 3000;
 app.use(cors());
 app.use(express.json());
 
-const authService = new AuthService();
-const assetService = new AssetService(authService);
-// Instantiate realm registry and seed from legacy env vars if available
-const realmRegistry = new RealmRegistry();
-if (process.env.OPENREMOTE_REALM && process.env.CLIENT_ID && process.env.CLIENT_SECRET) {
-  try {
-    const enc = RealmRegistry.encryptSecret(process.env.CLIENT_SECRET, process.env.MASTER_ENCRYPTION_KEY!);
-    realmRegistry.add({
-      id: "legacy-1",
-      realmName: process.env.OPENREMOTE_REALM,
-      orgSlug: process.env.OPENREMOTE_REALM,
-      displayName: process.env.OPENREMOTE_REALM,
-      publicClientId: process.env.PUBLIC_CLIENT_ID,
-      serviceAccountClientId: process.env.CLIENT_ID,
-      serviceAccountSecretEnc: enc,
-      enabled: true,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    });
-    console.log("Seeded realm registry from legacy env vars (OPENREMOTE_REALM)");
-  } catch (err) {
-    console.error("Failed seeding realm registry:", err);
-  }
-}
-const pushTokenStore = new PushTokenStore();
-const alarmService = new AlarmService(authService);
-const pushService = new PushService();
-const alarmPollIntervalMs = Number(process.env.ALARM_POLL_INTERVAL_MS) || 30_000;
-const alarmPoller = new AlarmPollerService({
-  alarmService,
-  pushTokenStore,
-  pushService,
-  intervalMs: alarmPollIntervalMs,
-});
-
-app.use((req, _res, next) => {
-  console.log("Incoming request", req.method, req.originalUrl);
-  next();
-});
-
-app.use("/api", createVehiclesRouter(assetService));
-app.use(createUsersRouter(pushTokenStore));
-app.use(createAlarmsRouter(alarmService));
-app.use("/auth", createAuthRouter(realmRegistry));
-
-app.get("/health", (_req, res) => {
-  
-  res.json({ status: "ok" });
-});
-
-app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
-  console.log(`Alarm poller interval: ${alarmPollIntervalMs}ms`);
-  alarmPoller.start();
-});
-
-process.on("SIGINT", () => {
-  alarmPoller.stop();
-  process.exit(0);
-});
-
-process.on("SIGTERM", () => {
-  alarmPoller.stop();
-  process.exit(0);
-});
-
 export { app };
+
+async function bootstrap(): Promise<void> {
+  await prisma.$connect();
+
+  const realmRegistry = new RealmRegistry(prisma);
+  await realmRegistry.load();
+
+  if (process.env.OPENREMOTE_REALM && process.env.CLIENT_ID && process.env.CLIENT_SECRET) {
+    try {
+      const now = new Date().toISOString();
+      await realmRegistry.add({
+        id: "legacy-1",
+        realmName: process.env.OPENREMOTE_REALM,
+        orgSlug: process.env.OPENREMOTE_REALM,
+        displayName: process.env.OPENREMOTE_REALM,
+        serviceAccountClientId: process.env.CLIENT_ID,
+        serviceAccountSecretEnc: RealmRegistry.encryptSecret(
+          process.env.CLIENT_SECRET,
+          process.env.MASTER_ENCRYPTION_KEY!,
+        ),
+        enabled: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+      console.log("Seeded realm registry from legacy env vars (OPENREMOTE_REALM)");
+    } catch (err) {
+      console.error("Failed seeding realm registry:", err);
+    }
+  }
+
+  const authService = new AuthService();
+  const assetService = new AssetService(authService);
+  const pushTokenStore = new PushTokenStore();
+  const alarmService = new AlarmService(authService);
+  const pushService = new PushService();
+  const alarmPollIntervalMs = Number(process.env.ALARM_POLL_INTERVAL_MS) || 30_000;
+  const alarmPoller = new AlarmPollerService({
+    alarmService,
+    pushTokenStore,
+    pushService,
+    intervalMs: alarmPollIntervalMs,
+  });
+
+  app.use((req, _res, next) => {
+    console.log("Incoming request", req.method, req.originalUrl);
+    next();
+  });
+
+  app.use("/api", createVehiclesRouter(assetService));
+  app.use(createUsersRouter(pushTokenStore));
+  app.use(createAlarmsRouter(alarmService));
+  app.use("/admin", createAdminRouter(realmRegistry));
+  app.use("/auth", createAuthRouter(realmRegistry));
+
+  app.get("/health", (_req, res) => {
+    res.json({ status: "ok" });
+  });
+
+  app.listen(port, () => {
+    console.log(`Server running on port ${port}`);
+    console.log(`Alarm poller interval: ${alarmPollIntervalMs}ms`);
+    alarmPoller.start();
+  });
+
+  const shutdown = async (): Promise<void> => {
+    alarmPoller.stop();
+    await prisma.$disconnect();
+    process.exit(0);
+  };
+
+  process.on("SIGINT", () => {
+    void shutdown();
+  });
+
+  process.on("SIGTERM", () => {
+    void shutdown();
+  });
+}
+
+bootstrap().catch((err) => {
+  console.error("Failed to bootstrap server:", err);
+  void prisma.$disconnect().finally(() => process.exit(1));
+});

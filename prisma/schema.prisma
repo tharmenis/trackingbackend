@@ -1,0 +1,22 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model Realm {
+  id                     String   @id @db.VarChar(191)
+  realmName              String   @unique @db.VarChar(191)
+  orgSlug                String   @unique @db.VarChar(191)
+  displayName            String?  @db.VarChar(191)
+  serviceAccountClientId String   @db.VarChar(191)
+  serviceAccountSecretEnc Bytes    @db.LongBlob
+  enabled                Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  updatedAt              DateTime @updatedAt
+
+  @@map("realm_registry")
+}

@@ -1,9 +1,9 @@
+import { Prisma, type Realm as PrismaRealm } from "../generated/client";
 export interface RealmRecord {
     id: string;
     realmName: string;
     orgSlug: string;
     displayName?: string;
-    publicClientId?: string;
     serviceAccountClientId: string;
     serviceAccountSecretEnc: Buffer;
     enabled: boolean;
@@ -11,17 +11,29 @@ export interface RealmRecord {
     updatedAt: string;
 }
 /**
- * Simple in-memory realm registry for the prototype.
- * In future this should be backed by a real database table.
+ * MySQL-backed realm registry with an in-memory cache for fast lookups.
  */
 export declare class RealmRegistry {
     private realms;
-    constructor(initial?: RealmRecord[]);
+    private readonly db;
+    constructor(db?: RealmDatabase);
+    load(): Promise<void>;
     list(): RealmRecord[];
     findByOrgSlug(orgSlug: string): RealmRecord | undefined;
     findByRealmName(realmName: string): RealmRecord | undefined;
-    add(record: RealmRecord): void;
+    add(record: RealmRecord): Promise<RealmRecord>;
     static encryptSecret(plain: string, masterKey: string): Buffer;
     static decryptSecret(enc: Buffer, masterKey: string): string;
+    private upsertCache;
+}
+interface RealmDatabase {
+    realm: {
+        findMany(): Promise<PrismaRealm[]>;
+        upsert(args: {
+            where: Prisma.RealmWhereUniqueInput;
+            create: Prisma.RealmCreateInput;
+            update: Prisma.RealmUpdateInput;
+        }): Promise<PrismaRealm>;
+    };
 }
 export default RealmRegistry;

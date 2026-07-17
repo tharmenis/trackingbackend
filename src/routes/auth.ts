@@ -27,14 +27,15 @@ export function createAuthRouter(registry: RealmRegistry): Router {
     const keycloakBaseUrl = process.env.OPENREMOTE_URL
       ? `${process.env.OPENREMOTE_URL}/auth`
       : "";
+    const jwksUri = keycloakBaseUrl
+      ? `${keycloakBaseUrl}/realms/${realm.realmName}/protocol/openid-connect/certs`
+      : "";
 
-    const publicClientId = realm.publicClientId || process.env.PUBLIC_CLIENT_ID;
+    const publicClientId = process.env.PUBLIC_CLIENT_ID;
     if (!publicClientId) {
       console.error("resolve-realm missing public client id", {
         realmName: realm.realmName,
         orgSlug: realm.orgSlug,
-        hasRealmPublicClientId: Boolean(realm.publicClientId),
-        hasEnvPublicClientId: Boolean(process.env.PUBLIC_CLIENT_ID),
         keycloakBaseUrl,
       });
       return res.status(500).json({ error: "missing_public_client_id" });
@@ -43,6 +44,7 @@ export function createAuthRouter(registry: RealmRegistry): Router {
     const payload = {
       realmName: realm.realmName,
       keycloakBaseUrl,
+      jwksUri,
       clientId: publicClientId,
     };
 
@@ -50,6 +52,7 @@ export function createAuthRouter(registry: RealmRegistry): Router {
       realmName: realm.realmName,
       orgSlug: realm.orgSlug,
       keycloakBaseUrl,
+      jwksUri,
       clientId: publicClientId,
     });
 
