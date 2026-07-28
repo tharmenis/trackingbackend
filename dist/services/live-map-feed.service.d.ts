@@ -1,0 +1,76 @@
+import { AssetService } from "./asset.service.js";
+import { AuthService } from "./auth.service.js";
+import { RealmRegistry } from "./realm-registry.js";
+import { LivePositionStore, type LiveFeedSummary } from "./live-position-store.js";
+import type { VehicleAsset } from "../types.js";
+type WsEventName = "open" | "message" | "close" | "error" | "pong";
+interface WsClient {
+    readyState: number;
+    send(data: string): void;
+    close(code?: number, reason?: string): void;
+    terminate?(): void;
+    ping?(): void;
+    on(event: WsEventName, listener: (...args: Array<unknown>) => void): WsClient;
+}
+type WebSocketFactory = (url: string) => WsClient;
+interface LiveMapFeedOptions {
+    openRemoteUrl?: string;
+    pingIntervalMs?: number;
+    reconnectBaseMs?: number;
+    reconnectMaxMs?: number;
+    webSocketFactory?: WebSocketFactory;
+    random?: () => number;
+    now?: () => number;
+}
+export declare class LiveMapFeedService {
+    private readonly assetService;
+    private readonly authService;
+    private readonly registry;
+    private readonly store;
+    private readonly openRemoteUrl;
+    private readonly pingIntervalMs;
+    private readonly reconnectBaseMs;
+    private readonly reconnectMaxMs;
+    private readonly webSocketFactory;
+    private readonly random;
+    private readonly now;
+    private readonly controllers;
+    private unsubscribeRegistry;
+    private syncPromise;
+    constructor(assetService: AssetService, authService: AuthService, registry: RealmRegistry, store?: LivePositionStore, options?: LiveMapFeedOptions);
+    start(): void;
+    stop(): void;
+    syncWithRegistry(): Promise<void>;
+    getAssetsForRealm(realmName: string): VehicleAsset[];
+    getRealmSummary(realmName: string): LiveFeedSummary;
+    getHealthSnapshot(): LiveFeedSummary[];
+    hasSeed(realmName: string): boolean;
+    private doSyncWithRegistry;
+    private createController;
+    private restartController;
+    private startController;
+    private connectSocket;
+    private handleSocketMessage;
+    private parseTriggeredMessage;
+    private applyUpdate;
+    private flushBufferedEvents;
+    private seedSnapshot;
+    private scheduleReconnect;
+    private reconnectController;
+    private handleControllerFailure;
+    private startPingLoop;
+    private stopPingLoop;
+    private stopController;
+    private closeSocket;
+    private decryptSecret;
+    private buildWebSocketUrl;
+    private buildSubscribeMessage;
+    private coerceMessage;
+    private extractString;
+    private findAssetId;
+    private findLocation;
+    private findTimestampMs;
+    private extractLocation;
+    private extractTimestampMs;
+}
+export {};

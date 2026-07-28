@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { decodeJwtPayload, extractBearerToken, getRealmNameFromIssuer } from "../services/tenant-context.js";
-export function createVehiclesRouter(assetService, registry) {
+export function createVehiclesRouter(feedService, registry) {
     const router = Router();
     router.post("/vehicles", async (req, res) => {
         try {
@@ -20,7 +20,31 @@ export function createVehiclesRouter(assetService, registry) {
             if (!realm) {
                 return res.status(403).json({ error: "unknown_or_disabled_realm" });
             }
-            const vehicles = await assetService.fetchVehiclesForRealm(realm);
+            if (!feedService.hasSeed(realm.realmName)) {
+                return res.status(503).json({ error: "feed_not_ready" });
+            }
+            const summary = feedService.getRealmSummary(realm.realmName);
+            const vehicles = feedService.getAssetsForRealm(realm.realmName);
+            if (summary.feedState) {
+                res.setHeader("X-Feed-State", summary.feedState);
+            }
+            if (summary.dataAsOf) {
+                res.setHeader("X-Data-As-Of", summary.dataAsOf);
+            }
+            console.log("/api/vehicles result", {
+                realmName: realm.realmName,
+                feedState: summary.feedState,
+                dataAsOf: summary.dataAsOf,
+                assetCount: vehicles.length,
+                sample: vehicles.slice(0, 5).map((vehicle) => ({
+                    id: vehicle.id,
+                    location: {
+                        location_lat: vehicle.location?.lat,
+                        location_lng: vehicle.location?.lng,
+                    },
+                    lastUpdated: vehicle.lastUpdated,
+                })),
+            });
             res.json(vehicles);
         }
         catch (error) {

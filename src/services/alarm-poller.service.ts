@@ -10,6 +10,7 @@ export class AlarmPollerService {
   private readonly seenHighAlarmIds = new Set<string>();
   private pollerHandle: NodeJS.Timeout | null = null;
   private initialized = false;
+  private paused = false;
 
   constructor(params: {
     alarmService: AlarmService;
@@ -23,7 +24,41 @@ export class AlarmPollerService {
     this.intervalMs = params.intervalMs;
   }
 
-  start(): void {
+  start(options?: { paused?: boolean }): void {
+    if (this.pollerHandle || this.paused) {
+      return;
+    }
+
+    if (options?.paused) {
+      this.paused = true;
+      return;
+    }
+
+    this.pollerHandle = setInterval(() => {
+      void this.pollOnce();
+    }, this.intervalMs);
+
+    void this.pollOnce();
+  }
+
+  pause(): void {
+    this.paused = true;
+
+    if (!this.pollerHandle) {
+      return;
+    }
+
+    clearInterval(this.pollerHandle);
+    this.pollerHandle = null;
+  }
+
+  resume(): void {
+    if (!this.paused) {
+      return;
+    }
+
+    this.paused = false;
+
     if (this.pollerHandle) {
       return;
     }
@@ -36,6 +71,8 @@ export class AlarmPollerService {
   }
 
   stop(): void {
+    this.paused = false;
+
     if (!this.pollerHandle) {
       return;
     }

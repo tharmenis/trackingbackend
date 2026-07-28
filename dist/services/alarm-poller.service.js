@@ -3,12 +3,38 @@ export class AlarmPollerService {
         this.seenHighAlarmIds = new Set();
         this.pollerHandle = null;
         this.initialized = false;
+        this.paused = false;
         this.alarmService = params.alarmService;
         this.pushTokenStore = params.pushTokenStore;
         this.pushService = params.pushService;
         this.intervalMs = params.intervalMs;
     }
-    start() {
+    start(options) {
+        if (this.pollerHandle || this.paused) {
+            return;
+        }
+        if (options?.paused) {
+            this.paused = true;
+            return;
+        }
+        this.pollerHandle = setInterval(() => {
+            void this.pollOnce();
+        }, this.intervalMs);
+        void this.pollOnce();
+    }
+    pause() {
+        this.paused = true;
+        if (!this.pollerHandle) {
+            return;
+        }
+        clearInterval(this.pollerHandle);
+        this.pollerHandle = null;
+    }
+    resume() {
+        if (!this.paused) {
+            return;
+        }
+        this.paused = false;
         if (this.pollerHandle) {
             return;
         }
@@ -18,6 +44,7 @@ export class AlarmPollerService {
         void this.pollOnce();
     }
     stop() {
+        this.paused = false;
         if (!this.pollerHandle) {
             return;
         }

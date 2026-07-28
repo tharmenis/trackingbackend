@@ -14,6 +14,7 @@ import { AlarmPollerService } from "./services/alarm-poller.service.js";
 import { RealmRegistry } from "./services/realm-registry.js";
 import { createAuthRouter } from "./routes/auth.js";
 import { prisma } from "./db/prisma.js";
+import { LiveMapFeedService } from "./services/live-map-feed.service.js";
 
 dotenv.config();
 
@@ -68,6 +69,7 @@ async function bootstrap(): Promise<void> {
 
   const authService = new AuthService();
   const assetService = new AssetService(authService);
+  const liveMapFeedService = new LiveMapFeedService(assetService, authService, realmRegistry);
   const pushTokenStore = new PushTokenStore();
   const alarmService = new AlarmService(authService);
   const pushService = new PushService();
@@ -80,28 +82,32 @@ async function bootstrap(): Promise<void> {
   });
 
   app.use((req, _res, next) => {
-    console.log("Incoming request", req.method, req.originalUrl);
+    // console.log("Incoming request", req.method, req.originalUrl);
     next();
   });
 
-  app.use("/api", createVehiclesRouter(assetService, realmRegistry));
+  app.use("/api", createVehiclesRouter(liveMapFeedService, realmRegistry));
   app.use(createUsersRouter(pushTokenStore, realmRegistry));
   app.use(createAlarmsRouter(alarmService, realmRegistry));
   app.use("/admin", createAdminRouter(realmRegistry));
   app.use("/auth", createAuthRouter(realmRegistry));
 
   app.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+    const feeds = liveMapFeedService.getHealthSnapshot();
+    res.json({
+      status: feeds.some((feed) => feed.feedState === "DEGRADED") ? "degraded" : "ok",
+      feeds,
+    });
   });
 
   app.listen(port, () => {
     console.log(`Server running on port ${port}`);
-    console.log(`Alarm poller interval: ${alarmPollIntervalMs}ms`);
-    alarmPoller.start();
+    liveMapFeedService.start();
+    console.log(`Alarm poller disabled for now (configured interval would be ${alarmPollIntervalMs}ms)`);
   });
 
   const shutdown = async (): Promise<void> => {
-    alarmPoller.stop();
+    liveMapFeedService.stop();
     await prisma.$disconnect();
     process.exit(0);
   };

@@ -6,11 +6,13 @@ import { prisma } from "../db/prisma.js";
 export class RealmRegistry {
     constructor(db = prisma) {
         this.realms = [];
+        this.listeners = new Set();
         this.db = db;
     }
     async load() {
         const records = await this.db.realm.findMany();
         this.realms = records.map(mapRealmRow);
+        this.emitChange();
     }
     list() {
         return this.realms.slice();
@@ -29,7 +31,14 @@ export class RealmRegistry {
         });
         const mapped = mapRealmRow(saved);
         this.upsertCache(mapped);
+        this.emitChange();
         return mapped;
+    }
+    subscribe(listener) {
+        this.listeners.add(listener);
+        return () => {
+            this.listeners.delete(listener);
+        };
     }
     // Helpers for encrypting/decrypting secrets using AES-256-GCM
     static encryptSecret(plain, masterKey) {
@@ -57,6 +66,16 @@ export class RealmRegistry {
             return;
         }
         this.realms.push(record);
+    }
+    emitChange() {
+        for (const listener of this.listeners) {
+            try {
+                listener();
+            }
+            catch (error) {
+                console.error("Realm registry listener failed", error);
+            }
+        }
     }
 }
 function mapRealmRow(row) {

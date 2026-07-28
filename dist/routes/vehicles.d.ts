@@ -1,4 +1,4 @@
 import { Router } from "express";
-import { AssetService } from "../services/asset.service.js";
 import { RealmRegistry } from "../services/realm-registry.js";
-export declare function createVehiclesRouter(assetService: AssetService, registry: RealmRegistry): Router;
+import { LiveMapFeedService } from "../services/live-map-feed.service.js";
+export declare function createVehiclesRouter(feedService: LiveMapFeedService, registry: RealmRegistry): Router;

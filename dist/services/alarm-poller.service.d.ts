@@ -9,13 +9,18 @@ export declare class AlarmPollerService {
     private readonly seenHighAlarmIds;
     private pollerHandle;
     private initialized;
+    private paused;
     constructor(params: {
         alarmService: AlarmService;
         pushTokenStore: PushTokenStore;
         pushService: PushService;
         intervalMs: number;
     });
-    start(): void;
+    start(options?: {
+        paused?: boolean;
+    }): void;
+    pause(): void;
+    resume(): void;
     stop(): void;
     pollOnce(): Promise<void>;
 }

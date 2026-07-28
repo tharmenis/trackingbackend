@@ -21,7 +21,7 @@ export class AuthService {
     async getTokenFor(opts) {
         const key = opts.realm;
         const cached = this.tokenCache.get(key);
-        if (cached && !this.isExpired(cached)) {
+        if (!opts.forceRefresh && cached && !this.isExpired(cached)) {
             return cached.accessToken;
         }
         const token = await this.refreshToken(opts);

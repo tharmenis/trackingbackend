@@ -16,6 +16,7 @@ export declare class AuthService {
         realm: string;
         clientId: string;
         clientSecret: string;
+        forceRefresh?: boolean;
     }): Promise<string>;
     private isExpired;
     private refreshToken;

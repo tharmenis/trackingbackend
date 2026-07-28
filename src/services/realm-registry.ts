@@ -20,6 +20,7 @@ export interface RealmRecord {
 export class RealmRegistry {
   private realms: RealmRecord[] = [];
   private readonly db: RealmDatabase;
+  private readonly listeners = new Set<() => void>();
 
   constructor(db: RealmDatabase = prisma) {
     this.db = db;
@@ -28,6 +29,7 @@ export class RealmRegistry {
   async load(): Promise<void> {
     const records = await this.db.realm.findMany();
     this.realms = records.map(mapRealmRow);
+    this.emitChange();
   }
 
   list(): RealmRecord[] {
@@ -51,7 +53,16 @@ export class RealmRegistry {
 
     const mapped = mapRealmRow(saved);
     this.upsertCache(mapped);
+    this.emitChange();
     return mapped;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   // Helpers for encrypting/decrypting secrets using AES-256-GCM
@@ -83,6 +94,16 @@ export class RealmRegistry {
     }
 
     this.realms.push(record);
+  }
+
+  private emitChange(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (error) {
+        console.error("Realm registry listener failed", error);
+      }
+    }
   }
 }
 

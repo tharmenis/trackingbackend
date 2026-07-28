@@ -16,15 +16,18 @@ export interface RealmRecord {
 export declare class RealmRegistry {
     private realms;
     private readonly db;
+    private readonly listeners;
     constructor(db?: RealmDatabase);
     load(): Promise<void>;
     list(): RealmRecord[];
     findByOrgSlug(orgSlug: string): RealmRecord | undefined;
     findByRealmName(realmName: string): RealmRecord | undefined;
     add(record: RealmRecord): Promise<RealmRecord>;
+    subscribe(listener: () => void): () => void;
     static encryptSecret(plain: string, masterKey: string): Buffer;
     static decryptSecret(enc: Buffer, masterKey: string): string;
     private upsertCache;
+    private emitChange;
 }
 interface RealmDatabase {
     realm: {
