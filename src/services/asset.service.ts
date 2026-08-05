@@ -1,3 +1,4 @@
+// In src/services/asset.service.ts - Updated version
 import axios from "axios";
 import { VehicleAsset, VehicleStatus, GeoPosition } from "../types.js";
 import { AuthService } from "./auth.service.js";
@@ -77,19 +78,19 @@ function determineStatus(lastUpdated: number, now: number): VehicleStatus {
  * for vehicle assets via the backend proxy pattern.
  */
 export class AssetService {
-  private readonly authService: AuthService;
-  private readonly openRemoteUrl: string;
-  private readonly realm: string;
 
-  constructor(authService: AuthService, config?: { openRemoteUrl: string; realm: string }) {
-    this.authService = authService;
+  private readonly openRemoteUrl: string;
+
+  constructor( config?: { openRemoteUrl: string }) {
+
     this.openRemoteUrl = config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
-    this.realm = config?.realm || process.env.OPENREMOTE_REALM || "";
   }
 
-  async fetchVehicles(): Promise<VehicleAsset[]> {
-    const token = await this.authService.getToken();
-    const url = `${this.openRemoteUrl}/api/${this.realm}/asset/query`;
+  async fetchVehicles(realm: string, token?: string): Promise<VehicleAsset[]> {
+    // If no token provided, use the service account token from ServiceAccountTokenService
+   
+    
+    const url = `${this.openRemoteUrl}/api/${realm}/asset/query`;
 
     const response = await axios.post<OpenRemoteAsset[]>(
       url,

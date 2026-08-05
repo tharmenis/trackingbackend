@@ -1,0 +1,128 @@
+import express from "express";
+import cors from "cors";
+import dotenv from "dotenv";
+import { AuthService } from "./services/auth.service.js";
+import { AssetService } from "./services/asset.service.js";
+import { createVehiclesRouter } from "./routes/vehicles.js";
+import { createUsersRouter } from "./routes/users.js";
+import { createAlarmsRouter } from "./routes/alarms.js";
+import { RealmRegistryService } from "./services/auth/realm-registry.service.js";
+import { realmResolutionRateLimit } from "./middleware/rate-limit.js";
+import { createAdminRealmsRouter } from "./routes/admin-realms.js";
+
+dotenv.config();
+
+function validateEnv(): void {
+  const required = [
+    "OPENREMOTE_URL",
+    "OPENREMOTE_REALM",
+    "CLIENT_ID",
+    "CLIENT_SECRET",
+    "DB_HOST",
+    "DB_NAME",
+    "DB_USER",
+    "DB_PASSWORD",
+    "MASTER_ENCRYPTION_KEY",
+  ];
+  const missing = required.filter((key) => !process.env[key]);
+  if (missing.length > 0) {
+    console.error(`Missing required environment variables: ${missing.join(", ")}`);
+    process.exit(1);
+  }
+}
+
+validateEnv();
+
+const app = express();
+const port = Number(process.env.PORT) || 3000;
+
+app.use(cors());
+app.use(express.json());
+
+const authService = new AuthService();
+const assetService = new AssetService(authService);
+const realmRegistryService = new RealmRegistryService();
+
+// Alarm service disabled for now
+// const pushTokenStore = new PushTokenStore();
+// const alarmService = new AlarmService(authService);
+// const pushService = new PushService();
+// const alarmPollIntervalMs = Number(process.env.ALARM_POLL_INTERVAL_MS) || 30_000;
+// const alarmPoller = new AlarmPollerService({
+//   alarmService,
+//   pushTokenStore,
+//   pushService,
+//   intervalMs: alarmPollIntervalMs,
+// });
+
+app.use((req, _res, next) => {
+  console.log("Incoming request", req.method, req.originalUrl);
+  next();
+});
+
+// Realm resolution endpoint with rate limiting
+app.post("/auth/resolve-realm", realmResolutionRateLimit, async (req, res) => {
+  try {
+    const { orgSlug } = req.body;
+    
+    if (!orgSlug || typeof orgSlug !== "string") {
+      return res.status(400).json({ error: "orgSlug is required" });
+    }
+    
+    // Find realm by orgSlug
+    const realm = await realmRegistryService.findByOrgSlug(orgSlug);
+    
+    if (!realm) {
+      return res.status(404).json({ error: "unknown_organization" });
+    }
+    
+    // Return realm resolution data
+    res.json({
+      realmName: realm.realmName,
+      keycloakBaseUrl: process.env.OPENREMOTE_URL.replace("/auth/realms/*", ""),
+      jwksUri: `${process.env.OPENREMOTE_URL}/realms/${realm.realmName}/protocol/openid-connect/certs`,
+      clientId: "mobile-app" // This can be customized per realm in the future
+    });
+  } catch (error) {
+    console.error("Error resolving realm:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+      keycloakBaseUrl: process.env.OPENREMOTE_URL.replace("/auth/realms/*", ""),
+      jwksUri: `${process.env.OPENREMOTE_URL}/realms/${realm.realmName}/protocol/openid-connect/certs`,
+      clientId: "mobile-app", // This can be customized per realm in the future
+    });
+  } catch (error) {
+    console.error("Error resolving realm:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+app.use("/api", createVehiclesRouter(assetService));
+app.use(createUsersRouter());
+app.use(createAlarmsRouter());
+
+app.get("/health", (_req, res) => {
+  res.json({ status: "ok" });
+});
+
+app.listen(port, () => {
+  console.log(`Server running on port ${port}`);
+  // Alarm poller disabled for now
+  // console.log(`Alarm poller interval: ${alarmPollIntervalMs}ms`);
+  // alarmPoller.start();
+});
+
+process.on("SIGINT", async () => {
+  // alarmPoller.stop();
+  await realmRegistryService.close();
+  process.exit(0);
+});
+
+process.on("SIGTERM", async () => {
+  // alarmPoller.stop();
+  await realmRegistryService.close();
+  process.exit(0);
+});
+
+export { app };
