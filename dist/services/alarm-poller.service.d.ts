@@ -6,6 +6,7 @@ export declare class AlarmPollerService {
     private readonly pushTokenStore;
     private readonly pushService;
     private readonly intervalMs;
+    private readonly realms;
     private readonly seenHighAlarmIds;
     private pollerHandle;
     private initialized;
@@ -14,8 +15,10 @@ export declare class AlarmPollerService {
         pushTokenStore: PushTokenStore;
         pushService: PushService;
         intervalMs: number;
+        realms: string[];
     });
     start(): void;
     stop(): void;
     pollOnce(): Promise<void>;
+    private pollRealm;
 }

@@ -12,6 +12,7 @@ export interface VehicleAsset {
   id: string;
   name: string;
   type: string;
+  imei:string | null;
   location: GeoPosition | null;
   speed: number | null;
   heading: number | null;

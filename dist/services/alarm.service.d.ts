@@ -1,19 +1,16 @@
-import { AuthService } from "./auth.service.js";
 import { Alarm, AlarmSeverity, AlarmStatus } from "../types.js";
 export declare class AlarmService {
-    private readonly authService;
+    private readonly tokenProvider;
     private readonly openRemoteUrl;
-    private readonly realm;
-    constructor(authService: AuthService, config?: {
+    constructor(tokenProvider: (realm: string) => Promise<string>, config?: {
         openRemoteUrl: string;
-        realm: string;
     });
-    fetchAlarms(filters?: {
+    fetchAlarms(realm: string, filters?: {
         status?: AlarmStatus | string;
         severity?: AlarmSeverity | string;
     }): Promise<Alarm[]>;
-    acknowledgeAlarm(id: string): Promise<unknown>;
-    resolveAlarm(id: string): Promise<unknown>;
+    acknowledgeAlarm(id: string, realm: string): Promise<unknown>;
+    resolveAlarm(id: string, realm: string): Promise<unknown>;
     private forwardAlarmAction;
     private parseAlarm;
     private extractAssignedUserId;

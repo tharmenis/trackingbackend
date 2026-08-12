@@ -1,38 +1,15 @@
 import { Router } from "express";
-export function createAlarmsRouter(alarmService) {
+// Alarm service disabled - all alarm endpoints disabled
+export function createAlarmsRouter() {
     const router = Router();
-    router.get("/alarms", async (req, res) => {
-        try {
-            const alarms = await alarmService.fetchAlarms({
-                status: req.query.status,
-                severity: req.query.severity,
-            });
-            res.json(alarms);
-        }
-        catch (error) {
-            const message = error instanceof Error ? error.message : "Unknown error fetching alarms";
-            res.status(502).json({ error: message });
-        }
+    router.get("/alarms", async (_req, res) => {
+        res.status(501).json({ error: "Alarm functionality disabled" });
     });
     router.put("/alarms/:id/acknowledge", async (req, res) => {
-        try {
-            const result = await alarmService.acknowledgeAlarm(req.params.id);
-            res.json(result ?? { status: "acknowledged" });
-        }
-        catch (error) {
-            const message = error instanceof Error ? error.message : "Unknown error acknowledging alarm";
-            res.status(502).json({ error: message });
-        }
+        res.status(501).json({ error: "Alarm functionality disabled" });
     });
     router.put("/alarms/:id/resolve", async (req, res) => {
-        try {
-            const result = await alarmService.resolveAlarm(req.params.id);
-            res.json(result ?? { status: "resolved" });
-        }
-        catch (error) {
-            const message = error instanceof Error ? error.message : "Unknown error resolving alarm";
-            res.status(502).json({ error: message });
-        }
+        res.status(501).json({ error: "Alarm functionality disabled" });
     });
     return router;
 }

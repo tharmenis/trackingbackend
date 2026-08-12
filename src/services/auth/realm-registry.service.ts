@@ -1,5 +1,5 @@
-import { createPool, Pool } from "mysql2/promise";
-import { decrypt } from "./encryption.service.ts";
+import { createPool, Pool, RowDataPacket } from "mysql2/promise";
+import { decrypt } from "./encryption.service.js";
 
 export interface Realm {
   id: string;
@@ -11,6 +11,32 @@ export interface Realm {
   enabled: boolean;
   createdAt: Date;
   updatedAt: Date;
+}
+
+interface RealmRow extends RowDataPacket {
+  id: string;
+  realm_name: string;
+  org_slug: string;
+  display_name: string | null;
+  service_account_client_id: string;
+  service_account_secret_enc: string;
+  enabled: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapRowToRealm(row: RealmRow): Realm {
+  return {
+    id: row.id,
+    realmName: row.realm_name,
+    orgSlug: row.org_slug,
+    displayName: row.display_name,
+    serviceAccountClientId: row.service_account_client_id,
+    serviceAccountSecretEnc: row.service_account_secret_enc,
+    enabled: row.enabled === 1,
+    createdAt: new Date(row.created_at),
+    updatedAt: new Date(row.updated_at),
+  };
 }
 
 export class RealmRegistryService {
@@ -42,7 +68,7 @@ export class RealmRegistryService {
    */
   async findByOrgSlug(orgSlug: string): Promise<Realm | null> {
     try {
-      const [rows] = await this.pool.execute(
+      const [rows] = await this.pool.execute<RealmRow[]>(
         'SELECT * FROM realms WHERE org_slug = ? AND enabled = TRUE LIMIT 1',
         [orgSlug]
       );
@@ -51,18 +77,7 @@ export class RealmRegistryService {
         return null;
       }
       
-      const row = rows[0] as any;
-      return {
-        id: row.id,
-        realmName: row.realm_name,
-        orgSlug: row.org_slug,
-        displayName: row.display_name,
-        serviceAccountClientId: row.service_account_client_id,
-        serviceAccountSecretEnc: row.service_account_secret_enc,
-        enabled: row.enabled === 1,
-        createdAt: new Date(row.created_at),
-        updatedAt: new Date(row.updated_at)
-      };
+      return mapRowToRealm(rows[0]);
     } catch (error) {
       console.error("Error finding realm by orgSlug:", error);
       throw new Error("Failed to find realm");
@@ -74,21 +89,11 @@ export class RealmRegistryService {
    */
   async findAllEnabled(): Promise<Realm[]> {
     try {
-      const [rows] = await this.pool.execute(
+      const [rows] = await this.pool.execute<RealmRow[]>(
         'SELECT * FROM realms WHERE enabled = TRUE ORDER BY created_at DESC'
       );
       
-      return rows.map((row: any) => ({
-        id: row.id,
-        realmName: row.realm_name,
-        orgSlug: row.org_slug,
-        displayName: row.display_name,
-        serviceAccountClientId: row.service_account_client_id,
-        serviceAccountSecretEnc: row.service_account_secret_enc,
-        enabled: row.enabled === 1,
-        createdAt: new Date(row.created_at),
-        updatedAt: new Date(row.updated_at)
-      }));
+      return rows.map(mapRowToRealm);
     } catch (error) {
       console.error("Error fetching all enabled realms:", error);
       throw new Error("Failed to fetch realms");
@@ -100,7 +105,7 @@ export class RealmRegistryService {
    */
   async findByRealmName(realmName: string): Promise<Realm | null> {
     try {
-      const [rows] = await this.pool.execute(
+      const [rows] = await this.pool.execute<RealmRow[]>(
         'SELECT * FROM realms WHERE realm_name = ? AND enabled = TRUE LIMIT 1',
         [realmName]
       );
@@ -109,18 +114,7 @@ export class RealmRegistryService {
         return null;
       }
       
-      const row = rows[0] as any;
-      return {
-        id: row.id,
-        realmName: row.realm_name,
-        orgSlug: row.org_slug,
-        displayName: row.display_name,
-        serviceAccountClientId: row.service_account_client_id,
-        serviceAccountSecretEnc: row.service_account_secret_enc,
-        enabled: row.enabled === 1,
-        createdAt: new Date(row.created_at),
-        updatedAt: new Date(row.updated_at)
-      };
+      return mapRowToRealm(rows[0]);
     } catch (error) {
       console.error("Error finding realm by realm name:", error);
       throw new Error("Failed to find realm");

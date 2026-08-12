@@ -9,6 +9,7 @@ describe("parseAsset", () => {
             name: "Truck A",
             type: "CarAsset",
             realm: "test-realm",
+            imei: "123456789012345",
             attributes: {
                 location: {
                     value: { type: "Point", coordinates: [4.9041, 52.3676] },
@@ -32,6 +33,7 @@ describe("parseAsset", () => {
             heading: 180,
             status: VehicleStatus.ONLINE,
             lastUpdated: NOW - 60000,
+            imei: "123456789012345",
         });
     });
     it("should return null location when location attribute is missing", () => {

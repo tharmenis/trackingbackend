@@ -2,7 +2,6 @@ import "./env.js";
 import express from "express";
 import cors from "cors";
 
-import { AuthService } from "./services/auth.service.js";
 import { AssetService } from "./services/asset.service.js";
 import { createVehiclesRouter } from "./routes/vehicles.js";
 import { createUsersRouter } from "./routes/users.js";
@@ -12,7 +11,8 @@ import { realmResolutionRateLimit } from "./middleware/rate-limit.js";
 import { createAdminRealmsRouter } from "./routes/admin-realms.js";
 // import { SessionValidationMiddleware } from "./middleware/session-validation.js";
 import { ServiceAccountTokenService } from "./services/auth/service-account-token.service.js";
-
+import { createTripHistoryRouter } from "./routes/trip-history.js";
+import { TripHistoryService } from "./services/trip-history.service.js";
 
 
 function validateEnv(): void {
@@ -63,8 +63,7 @@ app.use(express.json());
 const assetService = new AssetService();
 const realmRegistryService = new RealmRegistryService();
 const serviceAccountTokenService = new ServiceAccountTokenService();
-// const sessionValidationMiddleware = new SessionValidationMiddleware();
-
+const tripHistoryService = new TripHistoryService();
 // Alarm service disabled for now
 // const pushTokenStore = new PushTokenStore();
 // const alarmService = new AlarmService(authService);
@@ -78,7 +77,7 @@ const serviceAccountTokenService = new ServiceAccountTokenService();
 // });
 
 app.use((req, _res, next) => {
-  console.log("Incoming request", req.method, req.originalUrl, "body:", req.body, "headers:", req.headers);
+  // console.log("Incoming request", req.method, req.originalUrl, "body:", req.body, "headers:", req.headers);
   next();
 });
 
@@ -112,7 +111,8 @@ app.post("/auth/resolve-realm", realmResolutionRateLimit, async (req, res) => {
 });
 
 // Mount all routes - authentication will be applied properly in production
-app.use("/api", createVehiclesRouter(assetService,serviceAccountTokenService));
+app.use("/api", createVehiclesRouter(assetService, serviceAccountTokenService));
+app.use("/api", createTripHistoryRouter(tripHistoryService, serviceAccountTokenService));
 app.use(createUsersRouter());
 app.use(createAlarmsRouter());
 app.use(createAdminRealmsRouter());

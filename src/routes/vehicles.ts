@@ -20,6 +20,7 @@ export function createVehiclesRouter(assetService: AssetService, serviceAccountT
       
       // Fetch vehicles using realm-scoped token
       const vehicles = await assetService.fetchVehicles(realmFromToken, serviceAccountToken);
+     
       res.json(vehicles);
     } catch (error) {
       console.error("Error fetching vehicles:", error);

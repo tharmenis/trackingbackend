@@ -1,13 +1,13 @@
 import axios from "axios";
 export class AlarmService {
-    constructor(authService, config) {
-        this.authService = authService;
-        this.openRemoteUrl = config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
-        this.realm = config?.realm || process.env.OPENREMOTE_REALM || "";
+    constructor(tokenProvider, config) {
+        this.tokenProvider = tokenProvider;
+        this.openRemoteUrl =
+            config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
     }
-    async fetchAlarms(filters) {
-        const token = await this.authService.getToken();
-        const url = `${this.openRemoteUrl}/api/${this.realm}/alarm`;
+    async fetchAlarms(realm, filters) {
+        const token = await this.tokenProvider(realm);
+        const url = `${this.openRemoteUrl}/api/${realm}/alarm`;
         const response = await axios.get(url, {
             headers: { Authorization: `Bearer ${token}` },
             params: {
@@ -17,20 +17,26 @@ export class AlarmService {
         });
         return response.data.map((alarm) => this.parseAlarm(alarm));
     }
-    async acknowledgeAlarm(id) {
-        return this.forwardAlarmAction(id, "acknowledge");
+    async acknowledgeAlarm(id, realm) {
+        return this.forwardAlarmAction(id, realm, "acknowledge");
     }
-    async resolveAlarm(id) {
-        return this.forwardAlarmAction(id, "resolve");
+    async resolveAlarm(id, realm) {
+        return this.forwardAlarmAction(id, realm, "resolve");
     }
-    async forwardAlarmAction(id, action) {
-        const token = await this.authService.getToken();
-        const url = `${this.openRemoteUrl}/api/${this.realm}/alarm/${encodeURIComponent(id)}`;
+    async forwardAlarmAction(id, realm, action) {
+        const token = await this.tokenProvider(realm);
+        const url = `${this.openRemoteUrl}/api/${realm}/alarm/${encodeURIComponent(id)}`;
         const status = action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED";
-        const response = await axios.put(url, { status }, {
-            headers: {
-                Authorization: `Bearer ${token}`,
-            },
+        const currentAlarm = await axios.get(url, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        console.log(currentAlarm.data);
+        const updatedAlarm = {
+            ...currentAlarm.data,
+            status,
+        };
+        const response = await axios.put(url, updatedAlarm, {
+            headers: { Authorization: `Bearer ${token}` },
         });
         return response.data;
     }
@@ -52,7 +58,9 @@ export class AlarmService {
         if (typeof direct === "string" && direct.length > 0) {
             return direct;
         }
-        if (alarm.assignee && typeof alarm.assignee.id === "string" && alarm.assignee.id.length > 0) {
+        if (alarm.assignee &&
+            typeof alarm.assignee.id === "string" &&
+            alarm.assignee.id.length > 0) {
             return alarm.assignee.id;
         }
         return null;

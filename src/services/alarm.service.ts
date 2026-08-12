@@ -1,5 +1,4 @@
 import axios from "axios";
-import { AuthService } from "./auth.service.js";
 import { Alarm, AlarmSeverity, AlarmStatus } from "../types.js";
 
 interface OpenRemoteAlarm {
@@ -16,26 +15,25 @@ interface OpenRemoteAlarm {
 }
 
 export class AlarmService {
-  private readonly authService: AuthService;
   private readonly openRemoteUrl: string;
-  private readonly realm: string;
 
   constructor(
-    authService: AuthService,
-    config?: { openRemoteUrl: string; realm: string },
+    private readonly tokenProvider: (realm: string) => Promise<string>,
+    config?: { openRemoteUrl: string },
   ) {
-    this.authService = authService;
     this.openRemoteUrl =
       config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
-    this.realm = config?.realm || process.env.OPENREMOTE_REALM || "";
   }
 
-  async fetchAlarms(filters?: {
-    status?: AlarmStatus | string;
-    severity?: AlarmSeverity | string;
-  }): Promise<Alarm[]> {
-    const token = await this.authService.getToken();
-    const url = `${this.openRemoteUrl}/api/${this.realm}/alarm`;
+  async fetchAlarms(
+    realm: string,
+    filters?: {
+      status?: AlarmStatus | string;
+      severity?: AlarmSeverity | string;
+    },
+  ): Promise<Alarm[]> {
+    const token = await this.tokenProvider(realm);
+    const url = `${this.openRemoteUrl}/api/${realm}/alarm`;
 
     const response = await axios.get<OpenRemoteAlarm[]>(url, {
       headers: { Authorization: `Bearer ${token}` },
@@ -48,20 +46,21 @@ export class AlarmService {
     return response.data.map((alarm) => this.parseAlarm(alarm));
   }
 
-  async acknowledgeAlarm(id: string): Promise<unknown> {
-    return this.forwardAlarmAction(id, "acknowledge");
+  async acknowledgeAlarm(id: string, realm: string): Promise<unknown> {
+    return this.forwardAlarmAction(id, realm, "acknowledge");
   }
 
-  async resolveAlarm(id: string): Promise<unknown> {
-    return this.forwardAlarmAction(id, "resolve");
+  async resolveAlarm(id: string, realm: string): Promise<unknown> {
+    return this.forwardAlarmAction(id, realm, "resolve");
   }
 
   private async forwardAlarmAction(
     id: string,
+    realm: string,
     action: "acknowledge" | "resolve",
   ): Promise<unknown> {
-    const token = await this.authService.getToken();
-    const url = `${this.openRemoteUrl}/api/${this.realm}/alarm/${encodeURIComponent(id)}`;
+    const token = await this.tokenProvider(realm);
+    const url = `${this.openRemoteUrl}/api/${realm}/alarm/${encodeURIComponent(id)}`;
     const status = action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED";
 
     const currentAlarm = await axios.get(url, {
@@ -71,7 +70,7 @@ export class AlarmService {
     console.log(currentAlarm.data);
     const updatedAlarm = {
       ...currentAlarm.data,
-      status: action === "acknowledge" ? "ACKNOWLEDGED" : "RESOLVED",
+      status,
     };
 
     const response = await axios.put(url, updatedAlarm, {

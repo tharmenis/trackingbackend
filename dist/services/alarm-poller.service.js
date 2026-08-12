@@ -7,6 +7,7 @@ export class AlarmPollerService {
         this.pushTokenStore = params.pushTokenStore;
         this.pushService = params.pushService;
         this.intervalMs = params.intervalMs;
+        this.realms = params.realms;
     }
     start() {
         if (this.pollerHandle) {
@@ -26,41 +27,46 @@ export class AlarmPollerService {
     }
     async pollOnce() {
         try {
-            const highActiveAlarms = await this.alarmService.fetchAlarms({
-                status: "OPEN",
-                severity: "HIGH",
-            });
-            const currentHighIds = new Set(highActiveAlarms.map((alarm) => alarm.id));
-            if (!this.initialized) {
-                for (const alarm of highActiveAlarms) {
-                    this.seenHighAlarmIds.add(alarm.id);
-                }
-                this.initialized = true;
-                return;
-            }
-            for (const alarm of highActiveAlarms) {
-                if (this.seenHighAlarmIds.has(alarm.id)) {
-                    continue;
-                }
-                this.seenHighAlarmIds.add(alarm.id);
-                if (!alarm.assignedUserId) {
-                    continue;
-                }
-                const pushToken = this.pushTokenStore.getByUserId(alarm.assignedUserId);
-                if (!pushToken) {
-                    continue;
-                }
-                await this.pushService.sendHighAlarmNotification(pushToken, alarm);
-            }
-            for (const id of this.seenHighAlarmIds) {
-                if (!currentHighIds.has(id)) {
-                    this.seenHighAlarmIds.delete(id);
-                }
+            for (const realm of this.realms) {
+                await this.pollRealm(realm);
             }
         }
         catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             console.error(`Alarm poll failed: ${message}`);
+        }
+    }
+    async pollRealm(realm) {
+        const highActiveAlarms = await this.alarmService.fetchAlarms(realm, {
+            status: "OPEN",
+            severity: "HIGH",
+        });
+        const currentHighIds = new Set(highActiveAlarms.map((alarm) => alarm.id));
+        if (!this.initialized) {
+            for (const alarm of highActiveAlarms) {
+                this.seenHighAlarmIds.add(alarm.id);
+            }
+            this.initialized = true;
+            return;
+        }
+        for (const alarm of highActiveAlarms) {
+            if (this.seenHighAlarmIds.has(alarm.id)) {
+                continue;
+            }
+            this.seenHighAlarmIds.add(alarm.id);
+            if (!alarm.assignedUserId) {
+                continue;
+            }
+            const pushToken = this.pushTokenStore.getByUserId(alarm.assignedUserId);
+            if (!pushToken) {
+                continue;
+            }
+            await this.pushService.sendHighAlarmNotification(pushToken, alarm);
+        }
+        for (const id of this.seenHighAlarmIds) {
+            if (!currentHighIds.has(id)) {
+                this.seenHighAlarmIds.delete(id);
+            }
         }
     }
 }

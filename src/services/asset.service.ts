@@ -1,7 +1,6 @@
 // In src/services/asset.service.ts - Updated version
 import axios from "axios";
 import { VehicleAsset, VehicleStatus, GeoPosition } from "../types.js";
-import { AuthService } from "./auth.service.js";
 
 /** Threshold in ms — if last update is older than this, vehicle is offline */
 const OFFLINE_THRESHOLD_MS = 5 * 60 * 1000; // 5 minutes
@@ -11,6 +10,7 @@ export interface OpenRemoteAsset {
   name: string;
   type: string;
   realm: string;
+  imei: string | null;
   attributes: Record<string, { value: unknown; timestamp: number; type: string }>;
 }
 
@@ -23,6 +23,7 @@ export function parseAsset(asset: OpenRemoteAsset, now: number = Date.now()): Ve
   const heading = extractNumber(asset.attributes?.direction ?? asset.attributes?.heading);
   const lastUpdated = extractTimestamp(asset.attributes);
   const status = determineStatus(lastUpdated, now);
+  const imei = asset.attributes?.IMEI?.value as string | null ?? null;
 
   return {
     id: asset.id,
@@ -32,6 +33,7 @@ export function parseAsset(asset: OpenRemoteAsset, now: number = Date.now()): Ve
     speed,
     heading,
     status,
+    imei,
     lastUpdated,
   };
 }
@@ -82,7 +84,6 @@ export class AssetService {
   private readonly openRemoteUrl: string;
 
   constructor( config?: { openRemoteUrl: string }) {
-
     this.openRemoteUrl = config?.openRemoteUrl || process.env.OPENREMOTE_URL || "";
   }
 
@@ -106,6 +107,8 @@ export class AssetService {
     );
 
     const now = Date.now();
+    
     return response.data.map((asset) => parseAsset(asset, now));
+
   }
 }

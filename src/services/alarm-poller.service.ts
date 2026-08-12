@@ -7,6 +7,7 @@ export class AlarmPollerService {
   private readonly pushTokenStore: PushTokenStore;
   private readonly pushService: PushService;
   private readonly intervalMs: number;
+  private readonly realms: string[];
   private readonly seenHighAlarmIds = new Set<string>();
   private pollerHandle: NodeJS.Timeout | null = null;
   private initialized = false;
@@ -16,11 +17,13 @@ export class AlarmPollerService {
     pushTokenStore: PushTokenStore;
     pushService: PushService;
     intervalMs: number;
+    realms: string[];
   }) {
     this.alarmService = params.alarmService;
     this.pushTokenStore = params.pushTokenStore;
     this.pushService = params.pushService;
     this.intervalMs = params.intervalMs;
+    this.realms = params.realms;
   }
 
   start(): void {
@@ -46,7 +49,17 @@ export class AlarmPollerService {
 
   async pollOnce(): Promise<void> {
     try {
-      const highActiveAlarms = await this.alarmService.fetchAlarms({
+      for (const realm of this.realms) {
+        await this.pollRealm(realm);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`Alarm poll failed: ${message}`);
+    }
+  }
+
+  private async pollRealm(realm: string): Promise<void> {
+      const highActiveAlarms = await this.alarmService.fetchAlarms(realm, {
         status: "OPEN",
         severity: "HIGH",
       });
@@ -85,9 +98,5 @@ export class AlarmPollerService {
           this.seenHighAlarmIds.delete(id);
         }
       }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`Alarm poll failed: ${message}`);
-    }
   }
 }
