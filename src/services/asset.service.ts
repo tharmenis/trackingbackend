@@ -18,9 +18,11 @@ export interface OpenRemoteAsset {
  * Parse a single OpenRemote asset JSON object into our VehicleAsset model.
  */
 export function parseAsset(asset: OpenRemoteAsset, now: number = Date.now()): VehicleAsset {
+
   const location = extractLocation(asset.attributes?.location);
-  const speed = extractNumber(asset.attributes?.speed);
-  const heading = extractNumber(asset.attributes?.direction ?? asset.attributes?.heading);
+  const speed = extractNumber(asset.attributes?.sp);
+  const heading = extractNumber(asset.attributes?.direction);
+  const signal = extractNumber(asset.attributes?.["21"]);
   const lastUpdated = extractTimestamp(asset.attributes);
   const status = determineStatus(lastUpdated, now);
   const imei = asset.attributes?.IMEI?.value as string | null ?? null;
@@ -32,6 +34,7 @@ export function parseAsset(asset: OpenRemoteAsset, now: number = Date.now()): Ve
     location,
     speed,
     heading,
+    signal,
     status,
     imei,
     lastUpdated,
@@ -107,7 +110,7 @@ export class AssetService {
     );
 
     const now = Date.now();
-    
+      console.log(parseAsset(response.data[1], now));
     return response.data.map((asset) => parseAsset(asset, now));
 
   }
