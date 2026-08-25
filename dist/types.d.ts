@@ -13,6 +13,7 @@ export interface VehicleAsset {
     imei: string | null;
     location: GeoPosition | null;
     speed: number | null;
+    signal: number | null;
     heading: number | null;
     status: VehicleStatus;
     lastUpdated: number;
