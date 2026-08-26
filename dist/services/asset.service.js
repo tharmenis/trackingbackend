@@ -83,7 +83,6 @@ export class AssetService {
             },
         });
         const now = Date.now();
-        console.log(parseAsset(response.data[1], now));
         return response.data.map((asset) => parseAsset(asset, now));
     }
 }

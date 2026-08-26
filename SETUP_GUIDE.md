@@ -25,6 +25,7 @@ CLIENT_ID=your-client-id
 CLIENT_SECRET=your-client-secret
 PORT=3000
 ALARM_POLL_INTERVAL_MS=30000
+VEHICLE_CACHE_TTL_MS=1000
 
 # Database Configuration
 DB_HOST=localhost

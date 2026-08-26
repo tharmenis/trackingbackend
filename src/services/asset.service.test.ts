@@ -13,12 +13,13 @@ describe("parseAsset", () => {
       realm: "test-realm",
       imei: "123456789012345",
       attributes: {
+        IMEI: { value: "123456789012345", timestamp: NOW - 60_000, type: "TEXT" },
         location: {
           value: { type: "Point", coordinates: [4.9041, 52.3676] },
           timestamp: NOW - 60_000,
           type: "GEO_JSON_POINT",
         },
-        speed: { value: 65.5, timestamp: NOW - 60_000, type: "NUMBER" },
+        sp: { value: 65.5, timestamp: NOW - 60_000, type: "NUMBER" },
         direction: { value: 180, timestamp: NOW - 60_000, type: "NUMBER" },
       },
       ...overrides,
@@ -35,6 +36,7 @@ describe("parseAsset", () => {
       location: { lat: 52.3676, lng: 4.9041 },
       speed: 65.5,
       heading: 180,
+      signal: null,
       status: VehicleStatus.ONLINE,
       lastUpdated: NOW - 60_000,
       imei: "123456789012345",
@@ -62,14 +64,10 @@ describe("parseAsset", () => {
     expect(result.status).toBe(VehicleStatus.OFFLINE);
   });
 
-  it("should use heading attribute if direction is not present", () => {
-    const asset = makeAsset({
-      attributes: {
-        heading: { value: 90, timestamp: NOW, type: "NUMBER" },
-      },
-    });
+  it("should return null heading when direction attribute is missing", () => {
+    const asset = makeAsset({ attributes: { sp: { value: 65.5, timestamp: NOW, type: "NUMBER" } } });
     const result = parseAsset(asset, NOW);
-    expect(result.heading).toBe(90);
+    expect(result.heading).toBeNull();
   });
 
   it("should return null speed when speed attribute is missing", () => {
